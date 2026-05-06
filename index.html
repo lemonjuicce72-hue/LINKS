@@ -1,0 +1,370 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <meta
+    name="description"
+    content="Mini sitio personal modular con perfil, enlaces, música, bloques, plantillas y edición para el dueño."
+  />
+
+  <title>MiniLink Modular</title>
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Firebase compat: necesario para firebase-config.js -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+</head>
+
+<body>
+  <div id="editBar" class="edit-bar hidden" role="status" aria-live="polite">
+    <div class="edit-bar-inner">
+      <span class="edit-label">✏️ Editando tu mini sitio</span>
+
+      <div class="edit-actions">
+        <button id="customizeBtn" class="btn btn-secondary" type="button">Personalizar</button>
+        <button id="blocksBtn" class="btn btn-secondary" type="button">Bloques</button>
+        <button id="saveChangesBtn" class="btn btn-save" type="button">Guardar cambios</button>
+        <button id="exitEditBtn" class="btn btn-secondary" type="button">Salir</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="app-shell">
+    <section id="profileContainer" class="profile-card" aria-label="Perfil principal"></section>
+    <section id="musicContainer" class="music-card hidden" aria-label="Música del perfil"></section>
+    <section id="featuredContainer" class="featured-card" aria-label="Enlace destacado"></section>
+    <section id="blocksContainer" class="blocks-grid hidden" aria-label="Bloques personalizados"></section>
+    <section id="extrasContainer" class="extras-grid hidden" aria-label="Información extra"></section>
+    <section id="linksContainer" class="links-grid" aria-label="Lista de enlaces"></section>
+  </main>
+
+  <div class="floating-controls" aria-label="Controles rápidos">
+    <button id="loginBtn" class="floating-btn floating-login" type="button" title="Entrar / cuenta" aria-label="Entrar o ver cuenta">👤</button>
+    <button id="editToggleBtn" class="floating-btn floating-edit hidden" type="button" title="Activar modo edición" aria-label="Activar modo edición">✏️</button>
+    <button id="sharePageBtn" class="floating-btn floating-share" type="button" title="Copiar página" aria-label="Copiar página">🔗</button>
+    <button id="themeToggleBtn" class="floating-btn floating-theme" type="button" title="Cambiar tema" aria-label="Cambiar tema">🌗</button>
+  </div>
+
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-panel">
+      <button id="closeAuthModalBtn" class="modal-close" type="button" aria-label="Cerrar ventana">×</button>
+
+      <h2 id="authModalTitle">Entrar</h2>
+
+      <p class="modal-help">
+        Iniciá sesión para crear o editar tu propia página. Si ves una página ajena, solo podés verla.
+      </p>
+
+      <form id="authForm" class="link-form" autocomplete="off">
+        <label for="authEmail">
+          Email
+          <input id="authEmail" name="email" type="email" placeholder="tu@email.com" required />
+        </label>
+
+        <label for="authPassword">
+          Contraseña
+          <input id="authPassword" name="password" type="password" placeholder="Tu contraseña" required />
+        </label>
+
+        <div class="modal-actions">
+          <button id="registerBtn" class="btn btn-secondary" type="button">Registrarme</button>
+          <button id="loginSubmitBtn" class="btn btn-save" type="submit">Entrar</button>
+        </div>
+      </form>
+
+      <button id="logoutBtn" class="btn btn-danger hidden" type="button">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div id="customizeModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="customizeModalTitle">
+    <div class="modal-panel modal-panel-wide">
+      <button id="closeCustomizeModalBtn" class="modal-close" type="button" aria-label="Cerrar ventana">×</button>
+
+      <h2 id="customizeModalTitle">Personalizar página</h2>
+
+      <form id="customizeForm" class="link-form customize-form" autocomplete="off">
+        <h3 class="form-section-title">Identidad pública</h3>
+
+        <label for="publicHandle">
+          Nombre público
+          <input id="publicHandle" name="publicHandle" type="text" placeholder="ej: limon" maxlength="32" autocomplete="off" />
+        </label>
+
+        <label for="profileStatus">
+          Estado breve
+          <input id="profileStatus" name="profileStatus" type="text" placeholder="ej: Disponible para comisiones" maxlength="70" />
+        </label>
+
+        <label for="profileBadges">
+          Etiquetas / badges
+          <input id="profileBadges" name="profileBadges" type="text" placeholder="gaming, arte, streams" maxlength="120" />
+        </label>
+
+        <h3 class="form-section-title">Plantilla</h3>
+
+        <div class="form-grid-2">
+          <label for="templateSelect">
+            Tema visual
+            <select id="templateSelect" name="templateSelect">
+              <option value="minimal">Minimal</option>
+              <option value="glass">Glass</option>
+              <option value="neon">Neon</option>
+              <option value="gamer">Gamer</option>
+              <option value="pastel">Pastel</option>
+              <option value="terminal">Terminal</option>
+              <option value="magazine">Magazine</option>
+              <option value="brutalist">Brutalist</option>
+            </select>
+          </label>
+
+          <label for="layoutStyle">
+            Layout de links
+            <select id="layoutStyle" name="layoutStyle">
+              <option value="stack">Lista</option>
+              <option value="grid">Grid</option>
+              <option value="compact">Compacto</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-grid-2">
+          <label for="buttonStyle">
+            Botones
+            <select id="buttonStyle" name="buttonStyle">
+              <option value="rounded">Redondeados</option>
+              <option value="pill">Pastilla</option>
+              <option value="sharp">Cuadrados</option>
+            </select>
+          </label>
+
+          <label for="animationStyle">
+            Animación
+            <select id="animationStyle" name="animationStyle">
+              <option value="soft">Suave</option>
+              <option value="float">Flotar</option>
+              <option value="none">Sin animación</option>
+            </select>
+          </label>
+        </div>
+
+        <h3 class="form-section-title">Fondo</h3>
+
+        <label for="backgroundType">
+          Tipo de fondo
+          <select id="backgroundType" name="backgroundType">
+            <option value="gradient">Gradiente</option>
+            <option value="solid">Color sólido</option>
+            <option value="image">Imagen</option>
+          </select>
+        </label>
+
+        <div class="form-grid-2">
+          <label for="backgroundColorA">
+            Color 1
+            <input id="backgroundColorA" name="backgroundColorA" type="color" />
+          </label>
+
+          <label for="backgroundColorB">
+            Color 2
+            <input id="backgroundColorB" name="backgroundColorB" type="color" />
+          </label>
+        </div>
+
+        <label for="backgroundImage">
+          URL de imagen de fondo
+          <input id="backgroundImage" name="backgroundImage" type="url" placeholder="https://ejemplo.com/fondo.jpg" />
+        </label>
+
+        <h3 class="form-section-title">Estilo</h3>
+
+        <div class="form-grid-2">
+          <label for="accentColor">
+            Color principal
+            <input id="accentColor" name="accentColor" type="color" />
+          </label>
+
+          <label for="cardRadius">
+            Bordes redondeados
+            <input id="cardRadius" name="cardRadius" type="range" min="0" max="42" step="1" />
+          </label>
+        </div>
+
+        <label for="cardOpacity">
+          Opacidad de tarjetas
+          <input id="cardOpacity" name="cardOpacity" type="range" min="35" max="100" step="1" />
+        </label>
+
+        <h3 class="form-section-title">Música</h3>
+
+        <label class="checkbox-label" for="musicEnabled">
+          <input id="musicEnabled" name="musicEnabled" type="checkbox" />
+          Música activada
+        </label>
+
+        <label for="musicTitle">
+          Nombre de la canción
+          <input id="musicTitle" name="musicTitle" type="text" placeholder="Mi temazo" />
+        </label>
+
+        <label for="musicUrl">
+          URL de música
+          <input id="musicUrl" name="musicUrl" type="url" placeholder="Link de Spotify o archivo .mp3" />
+        </label>
+
+        <h3 class="form-section-title">Extras</h3>
+
+        <label class="checkbox-label" for="showExtras">
+          <input id="showExtras" name="showExtras" type="checkbox" />
+          Mostrar tarjeta de extras
+        </label>
+
+        <label for="extraTitle">
+          Título extra
+          <input id="extraTitle" name="extraTitle" type="text" placeholder="Sobre mí" />
+        </label>
+
+        <label for="extraText">
+          Texto extra
+          <textarea id="extraText" name="extraText" placeholder="Algo corto sobre tu página"></textarea>
+        </label>
+
+        <label for="contactEmail">
+          Email de contacto
+          <input id="contactEmail" name="contactEmail" type="email" placeholder="contacto@email.com" />
+        </label>
+
+        <div class="modal-actions">
+          <button id="resetStyleBtn" type="button" class="btn btn-danger">Resetear</button>
+          <button id="saveStyleBtn" type="submit" class="btn btn-save">Aplicar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="blocksModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="blocksModalTitle">
+    <div class="modal-panel modal-panel-wide">
+      <button id="closeBlocksModalBtn" class="modal-close" type="button" aria-label="Cerrar ventana">×</button>
+      <h2 id="blocksModalTitle">Bloques del mini sitio</h2>
+
+      <p class="modal-help">
+        Los bloques hacen que tu página no sea solo una lista de links. Puedes agregar Twitch, galería, precios, horario, Discord y más.
+      </p>
+
+      <div id="blocksManagerList" class="blocks-manager-list"></div>
+
+      <div class="block-type-row">
+        <label for="newBlockType">
+          Tipo de bloque
+          <select id="newBlockType">
+            <option value="text">Texto / anuncio</option>
+            <option value="video">Video destacado</option>
+            <option value="stream">Twitch / stream</option>
+            <option value="gallery">Galería</option>
+            <option value="pricing">Precios / comisiones</option>
+            <option value="schedule">Horario</option>
+            <option value="discord">Discord</option>
+            <option value="donation">Donaciones</option>
+          </select>
+        </label>
+
+        <button id="addBlockBtn" class="btn btn-save" type="button">+ Agregar bloque</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="blockModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="blockModalTitle">
+    <div class="modal-panel modal-panel-wide">
+      <button id="closeBlockModalBtn" class="modal-close" type="button" aria-label="Cerrar ventana">×</button>
+
+      <h2 id="blockModalTitle">Editar bloque</h2>
+
+      <form id="blockForm" class="link-form" autocomplete="off">
+        <label for="blockTitle">
+          Título
+          <input id="blockTitle" type="text" placeholder="Título del bloque" />
+        </label>
+
+        <label for="blockSubtitle">
+          Subtítulo
+          <input id="blockSubtitle" type="text" placeholder="Texto secundario" />
+        </label>
+
+        <label for="blockUrl">
+          URL principal
+          <input id="blockUrl" type="url" placeholder="https://..." />
+        </label>
+
+        <label for="blockImage">
+          Imagen / miniatura
+          <input id="blockImage" type="url" placeholder="https://ejemplo.com/imagen.jpg" />
+        </label>
+
+        <label for="blockContent">
+          Contenido
+          <textarea id="blockContent" placeholder="Texto, items separados por líneas o URLs separadas por líneas"></textarea>
+        </label>
+
+        <label class="checkbox-label" for="blockEnabled">
+          <input id="blockEnabled" type="checkbox" />
+          Mostrar bloque
+        </label>
+
+        <div class="modal-actions">
+          <button id="deleteBlockBtn" type="button" class="btn btn-danger">Eliminar</button>
+          <button id="saveBlockBtn" type="submit" class="btn btn-save">Guardar bloque</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="linkModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="linkModalTitle">
+    <div class="modal-panel">
+      <button id="closeModalBtn" class="modal-close" type="button" aria-label="Cerrar ventana">×</button>
+
+      <h2 id="linkModalTitle">Editar enlace</h2>
+
+      <form id="linkForm" class="link-form" autocomplete="off">
+        <label for="linkIcon">
+          Icono
+          <input id="linkIcon" name="icon" type="text" maxlength="2" placeholder="🎮" />
+        </label>
+
+        <label for="linkTitle">
+          Título
+          <input id="linkTitle" name="title" type="text" placeholder="Título del enlace" required />
+        </label>
+
+        <label for="linkDescription">
+          Descripción
+          <input id="linkDescription" name="description" type="text" placeholder="Descripción breve" />
+        </label>
+
+        <label for="linkUrl">
+          URL
+          <input id="linkUrl" name="url" type="url" placeholder="https://ejemplo.com" required />
+        </label>
+
+        <label class="checkbox-label" for="linkFeatured">
+          <input id="linkFeatured" name="linkFeatured" type="checkbox" />
+          Marcar como link importante
+        </label>
+
+        <div class="modal-actions">
+          <button id="deleteLinkBtn" type="button" class="btn btn-danger">Eliminar</button>
+          <button id="saveLinkBtn" type="submit" class="btn btn-save">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="firebase-config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
